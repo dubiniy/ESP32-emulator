@@ -1,0 +1,13 @@
+[package]
+name = "rusty32-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusty32-protocol = { path = "../rusty32-protocol" }
+rusty32-cpu = { path = "../rusty32-cpu" }
+rusty32-memory = { path = "../rusty32-memory" }
+rusty32-peripherals = { path = "../rusty32-peripherals" }
+rusty32-debugger = { path = "../rusty32-debugger" }
+serde.workspace = true

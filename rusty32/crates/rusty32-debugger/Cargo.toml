@@ -1,0 +1,10 @@
+
+[package]
+name = "rusty32-debugger"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusty32-cpu = { path = "../rusty32-cpu" }
+rusty32-memory = { path = "../rusty32-memory" }
