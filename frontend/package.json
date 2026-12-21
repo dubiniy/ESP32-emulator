@@ -1,0 +1,28 @@
+{
+  "name": "rusty32-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node build-core.js --optional && vite",
+    "dev": "npm start",
+    "dev:tauri": "vite --mode tauri --host 127.0.0.1 --port 5173 --strictPort",
+    "build:tauri": "vite build --mode tauri --outDir dist-tauri",
+    "build:core": "node build-core.js",
+    "build": "npm run build:core && vite build",
+    "preview": "vite preview",
+    "test": "npm run build:core && node --test tests/session.test.js tests/tauri.test.js",
+    "standalone": "npm run build && node standalone.js",
+    "test:ui": "npm run standalone && playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@tauri-apps/api": "2.13.0",
+    "lucide": "1.94.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

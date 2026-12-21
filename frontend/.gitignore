@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-tauri/
+Rusty32.html
+test-results/
+playwright-report/
+wasm/target/
+public/rusty32_web.wasm
+.env.local
+.env.*.local
