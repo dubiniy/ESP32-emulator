@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "rusty32-web"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rusty32-cpu = { path = "../../rusty32/crates/rusty32-cpu" }
+rusty32-core = { path = "../../rusty32/crates/rusty32-core" }
+rusty32-protocol = { path = "../../rusty32/crates/rusty32-protocol" }
+serde = "1"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

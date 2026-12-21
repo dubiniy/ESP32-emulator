@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 292">
+  <!-- Stylised development board. Interactive pin numbers belong to the emulator. -->
+  <defs>
+    <linearGradient id="pcb" x2="0.35" y2="1">
+      <stop stop-color="#29343b"/><stop offset=".62" stop-color="#151e25"/><stop offset="1" stop-color="#232c30"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0.9" y2=".4">
+      <stop stop-color="#737b82"/><stop offset=".12" stop-color="#b9c1c6"/>
+      <stop offset=".37" stop-color="#e1e6e9"/><stop offset=".67" stop-color="#adb5bc"/>
+      <stop offset="1" stop-color="#828b91"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#e9f0f3"/><stop offset=".05" stop-color="#8b959f"/>
+      <stop offset=".15" stop-color="#b6bbc3"/><stop offset=".48" stop-color="#656f78"/>
+      <stop offset=".8" stop-color="#c1c9cc"/><stop offset=".95" stop-color="#78838b"/><stop offset="1" stop-color="#cdd4d8"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#a5773c"/><stop offset=".42" stop-color="#ffe4a0"/><stop offset=".8" stop-color="#cf9d57"/><stop offset="1" stop-color="#94672d"/>
+    </linearGradient>
+    <radialGradient id="btn" cx=".35" cy=".2" r=".78">
+      <stop stop-color="#505760"/><stop offset="1" stop-color="#11161b"/>
+    </radialGradient>
+    <pattern id="grain" width="4" height="3" patternUnits="userSpaceOnUse">
+      <path d="M0 .5H4" stroke="#fff" opacity=".14"/><path d="M0 2H4" stroke="#000" opacity=".06"/>
+    </pattern>
+    <pattern id="pads" width="11" height="12" patternUnits="userSpaceOnUse">
+      <rect x="1" width="7" height="12" rx="1" fill="url(#gold)"/>
+    </pattern>
+    <pattern id="feet" width="6" height="7" patternUnits="userSpaceOnUse">
+      <path d="M1 0h3v7H1z" fill="#c6c7bb"/>
+    </pattern>
+    <pattern id="via" width="13" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="5" r="1.55" fill="#151a1c" stroke="#69716a" stroke-width=".6"/>
+    </pattern>
+    <pattern id="qr" width="7" height="7" patternUnits="userSpaceOnUse">
+      <path d="M0 0h3v3H0zm3 3h2v4H3zm2 0h2v2H5zM0 5h2v2H0zM5 0h2v2H5z"/>
+    </pattern>
+    <g id="switch">
+      <rect x="-5" y="2" width="44" height="8" fill="url(#edge)"/>
+      <rect x="-5" y="24" width="44" height="8" fill="url(#edge)"/>
+      <rect x="-1" y="-1" width="36" height="36" fill="#080b0f" rx="4"/>
+      <rect width="34" height="33" fill="url(#steel)" stroke="#d3d5d5" rx="3"/>
+      <path d="M3 3h5L3 8zm28 0h-5l5 5zM3 30h5l-5-5zm28 0h-5l5-5z" fill="#232832"/>
+      <circle cx="17" cy="17" r="12" fill="#0c1012"/>
+      <circle cx="17" cy="16" r="10" fill="url(#btn)" stroke="#535962"/>
+    </g>
+    <g id="smd">
+      <path fill="#060a0e" d="M0 1h16v8H0z"/>
+      <rect width="16" height="8" rx="1" fill="url(#edge)"/>
+      <path d="M3 0h10v8H3z" fill="#282b2e"/>
+    </g>
+    <g id="cap">
+      <use href="#smd"/><rect x="3" width="10" height="8" rx="1" fill="#b09471"/>
+    </g>
+    <g id="traces" fill="none" stroke="#63737a" stroke-width="1.6" opacity=".36">
+      <path d="M60 56v23l29 29h67l17 17h42m-128-69v19l26 26h46l18 18h20m-84-63 35 35h13l18 18h30m-70-53 28 28h55l27 27h37m-121-55 20 20h40l28 28h40m-102-48 12 12h29l29 29h33m-77-41 34 34h41m-49-34 25 25h19m-17-25 16 16h21M87 129h49l25 25h90m-143-33h30l24 24h68m4-40h-49l-8-8h-40M61 94v14l33 33h38l22 22"/>
+    </g>
+  </defs>
+
+  <rect x="36" y="39" width="548" height="222" rx="13" fill="#020406" stroke="#0a0e11" stroke-width="2"/>
+  <rect x="36" y="35" width="548" height="222" rx="13" fill="url(#pcb)" stroke="#596268" stroke-width="1.8"/>
+  <rect x="40" y="39" width="540" height="214" rx="10" stroke="#12181b" fill="none"/>
+  <use href="#traces"/>
+  <use href="#traces" transform="translate(0 292) scale(1 -1)"/>
+  <path d="M277 56h296v180H277zM46 69h74v42H46zm0 112h74v42H46z" fill="url(#via)"/>
+
+  <!-- USB shell, reset and boot switches -->
+  <g transform="translate(17 115)">
+    <path d="M57 15h18v32H57z" fill="#121719"/>
+    <path d="M55 15h16v32H55z" fill="url(#feet)"/>
+    <rect x="13" y="-5" width="44" height="72" rx="3" fill="url(#steel)"/>
+    <rect y="2" width="59" height="62" rx="4" fill="#05090c"/>
+    <rect width="58" height="61" rx="3" fill="url(#edge)" stroke="#d2d7da"/>
+    <path d="M1 8h54v45H1z" fill="url(#steel)"/>
+    <path d="M10 15h14v5H10zm0 26h14v5H10z" fill="#343a3d" stroke="#ecf1f0"/>
+    <path d="M33 8v8h8v29h-8v8M4 3v55" fill="none" stroke="#656d76"/>
+    <path d="M1 2v57" stroke="#eceff2" stroke-width="2"/>
+  </g>
+  <use href="#switch" x="59" y="73"/><use href="#switch" x="59" y="185"/>
+  <g font-family="monospace" font-size="9" fill="#e1e7e5" font-weight="bold">
+    <text x="104" y="94">EN</text><text x="103" y="205">BOOT</text>
+    <text x="214" y="216" font-size="11" letter-spacing="1">DEVKIT</text>
+    <text x="141" y="216" font-size="8">PWR</text>
+  </g>
+  <use href="#smd" x="99" y="119"/><use href="#cap" x="99" y="132"/>
+  <use href="#smd" x="99" y="145"/><use href="#cap" x="99" y="158"/>
+  <use href="#cap" x="130" y="78"/><use href="#cap" x="130" y="90"/>
+  <use href="#smd" x="155" y="78"/><use href="#smd" x="155" y="90"/>
+  <use href="#smd" x="130" y="185"/><use href="#smd" x="154" y="185"/>
+  <use href="#cap" x="184" y="197"/><use href="#cap" x="184" y="209"/>
+  <use href="#cap" x="251" y="78"/><use href="#smd" x="251" y="90"/>
+  <use href="#smd" x="221" y="176"/><use href="#smd" x="221" y="188"/>
+  <use href="#cap" x="243" y="176"/><use href="#cap" x="243" y="188"/>
+  <g transform="translate(165 143) rotate(45)">
+    <rect x="-24" y="-32" width="48" height="64" fill="url(#feet)"/>
+    <rect x="-24" y="-32" width="48" height="64" fill="url(#feet)" transform="rotate(90)"/>
+    <rect x="-26" y="-26" width="52" height="52" rx="3" stroke="#505459" fill="#111419"/>
+    <circle cx="-19" cy="-19" r="2" fill="#40434a"/>
+    <text x="-19" y="3" font-family="monospace" font-size="9" fill="#797d80">CP2102</text>
+  </g>
+  <path d="M210 78h28v29h-28zM214 111h54v50h-54z" fill="none" stroke="#637078"/>
+  <path d="M213 81h22v12h-22zm0 16h22v7h-22zM217 124h48v24h-48z" fill="url(#steel)"/>
+  <path d="M212 82h24v13h-24zM222 112h9v18h-9zm14 0h9v18h-9zm14 0h9v18h-9zm-24 22h28v24h-28z" fill="#0c1014"/>
+  <rect x="218" y="124" width="46" height="25" rx="2" fill="#181c20" stroke="#080a0c"/>
+  <text x="223" y="140" font-family="monospace" font-size="8" fill="#828388">AMS1117</text>
+
+  <!-- WROOM module with castellation and RF antenna -->
+  <rect x="284" y="72" width="291" height="150" rx="3" fill="#0b1014" stroke="#6b747b"/>
+  <path d="M286 66h209v13H286zm0 147h209v13H286z" fill="url(#pads)"/>
+  <path d="M76 -292h140v13H76z" transform="rotate(90)" fill="url(#pads)"/>
+  <rect x="287" y="75" width="216" height="142" fill="#1c2528"/>
+  <path d="M504 78h65v136h-65z" fill="#131b1c" stroke="#38413c"/>
+  <g stroke="#cda05a" fill="none" stroke-width="5">
+    <path d="M495 194h65v-17h-38v-17h38v-17h-38v-17h38v-17h-38V92h38v-9M495 208h39v-14"/>
+  </g>
+  <path d="M522 93v16h38v17h-38v17h38v17h-38v17h38v17h-62" stroke="#f3ce88" fill="none" stroke-width="1.5"/>
+  <rect x="293" y="81" width="207" height="135" rx="7" fill="#050b0e"/>
+  <rect x="292" y="78" width="207" height="135" rx="7" fill="url(#edge)" stroke="#6a7579"/>
+  <rect x="296" y="81" width="199" height="128" rx="6" fill="url(#steel)" stroke="#f2f4f4"/>
+  <rect x="296" y="81" width="199" height="128" rx="6" fill="url(#grain)"/>
+  <g fill="#30383e" font-family="Arial,sans-serif">
+    <path d="M315 109v-12h5v12h6v-8h5v13h-16zM315 92h21v22h-3V95h-18z"/>
+    <text x="342" y="110" font-size="11.5" font-weight="bold" letter-spacing="1.1">RUSTY32</text>
+    <rect x="452" y="93" width="27" height="27" fill="url(#qr)" opacity=".8"/>
+    <text x="313" y="147" font-weight="bold" letter-spacing=".35" font-size="16.5">ESP32-WROOM-32</text>
+    <text x="314" y="163" font-size="9.5" letter-spacing="1.1">XTENSA LX6</text>
+    <text x="314" y="194" font-size="16" font-weight="bold">CE</text>
+    <text x="348" y="194" font-size="9">2.4 GHz</text>
+    <circle cx="471" cy="189" r="5" stroke="#535c60" stroke-width="1.2" fill="none"/>
+    <path d="M466 189h10m-5-5v10" stroke="#535c60"/>
+  </g>
+</svg>

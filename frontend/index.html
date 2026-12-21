@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101215">
+  <link rel="icon" href="/icon.svg">
+  <title>Rusty32 · Эмулятор ESP32</title>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <h1><img src="/icon.svg" width="36" height="36" alt="">Rusty<span>32</span></h1>
+      <span class="subtitle">Эмулятор ESP32</span>
+      <button id="connection" class="plain" data-open="settings"><i class="dot"></i><span>Подключение…</span></button>
+      <button class="plain icon" data-open="help" title="Справка" aria-label="Справка"><i data-lucide="circle-help"></i></button>
+      <button class="plain icon" data-open="settings" title="Настройки ядра" aria-label="Настройки ядра"><i data-lucide="settings"></i></button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="notice" role="status" hidden>
+      <span id="notice-text"></span>
+      <button id="retry">Повторить</button>
+      <button id="test">Тестовый режим</button>
+      <button id="dismiss" class="icon plain" title="Закрыть" aria-label="Закрыть"><i data-lucide="x"></i></button>
+    </div>
+
+    <section class="toolbar" aria-label="Управление программой">
+      <div class="group files">
+        <button id="browse" title="Выбрать пример" aria-haspopup="true" aria-expanded="false">
+          <i data-lucide="file-code-2"></i><span id="filename">Программа</span>
+          <span id="size"></span><i data-lucide="chevron-down"></i>
+        </button>
+        <div class="menu" id="examples" hidden>
+          <button id="demo"><strong>demo.bin</strong>Сложение и работа с RAM</button>
+          <button id="counter"><strong>counter.bin</strong>Счётчик в цикле</button>
+        </div>
+        <button id="upload" title="Открыть файл с инструкциями Rusty32, до 64 КиБ"><i data-lucide="upload"></i>Загрузить .bin</button>
+        <input type="file" id="file" accept=".bin" hidden>
+      </div>
+      <div class="group controls">
+        <button id="start" class="primary"><i data-lucide="play"></i><span>Запуск</span></button>
+        <button id="pause"><i data-lucide="pause"></i>Пауза</button>
+        <button id="step"><i data-lucide="step-forward"></i>Шаг</button>
+        <button id="reset"><i data-lucide="rotate-ccw"></i>Сброс</button>
+      </div>
+      <label class="select" title="Частота выполнения инструкций">
+        <i data-lucide="gauge"></i>
+        <select id="speed" aria-label="Скорость исполнения">
+          <option value="1">1 Гц</option><option value="2">2 Гц</option>
+          <option value="5">5 Гц</option><option value="10">10 Гц</option><option value="20">20 Гц</option>
+        </select>
+        <i data-lucide="chevron-down"></i>
+      </label>
+    </section>
+
+    <div class="columns">
+      <section class="panel device">
+        <div class="row heading">
+          <h2><i data-lucide="cpu"></i>ESP32 <span class="arch">Xtensa LX6</span></h2>
+          <span id="state" role="status"><i class="dot"></i><span>Загрузка</span></span>
+          <button id="expand" class="plain icon" title="Развернуть плату" aria-label="Развернуть плату"><i data-lucide="maximize-2"></i></button>
+        </div>
+        <div class="canvas">
+          <div class="board">
+            <img src="/src/board.svg" alt="Условная схема ESP32 с виртуальными GPIO" draggable="false">
+            <div class="pins top"></div><div class="pins bottom"></div>
+            <div class="led"></div>
+          </div>
+          <div id="pin-hint">Нажмите на контакт, чтобы переключить GPIO</div>
+        </div>
+        <div class="metrics">
+          <div><span>Счётчик команд <b>PC</b></span><output id="pc">—</output></div>
+          <div><span>Такты</span><output id="cycles">—</output></div>
+          <div><span>GPIO <b>HIGH</b></span><output id="high">—</output></div>
+        </div>
+      </section>
+
+      <section class="panel inspector" aria-label="Инспектор">
+        <nav class="tabs row" aria-label="Данные эмулятора">
+          <button data-tab="registers" aria-pressed="true"><i data-lucide="binary"></i>Регистры</button>
+          <button data-tab="gpio" aria-pressed="false">GPIO</button>
+          <button data-tab="points" aria-pressed="false">Точки останова<span id="count" hidden></span></button>
+        </nav>
+        <section id="registers" class="view">
+          <div class="row tools">
+            <div class="switch" aria-label="Основание системы счисления">
+              <button id="hex" aria-pressed="true">HEX</button>
+              <button id="dec" aria-pressed="false">DEC</button>
+            </div>
+            <button id="refresh" class="plain" title="Запросить снимок CPU"><i data-lucide="refresh-cw"></i>Обновить</button>
+          </div>
+          <div id="values"></div>
+        </section>
+        <section id="gpio" class="view" hidden>
+          <p>Виртуальные выходы. Нажмите на номер для записи HIGH или LOW.</p>
+          <div id="pin-grid"></div>
+        </section>
+        <section id="points" class="view" hidden>
+          <form id="add-point">
+            <label for="address">Адрес инструкции</label>
+            <div class="row">
+              <input id="address" placeholder="0x40000003" autocomplete="off" spellcheck="false" required>
+              <button type="button" id="current" title="Подставить текущий PC">PC</button>
+              <button class="primary" aria-label="Добавить точку"><i data-lucide="plus"></i></button>
+            </div>
+            <p class="error" role="alert" hidden></p>
+          </form>
+          <div id="point-list"></div>
+          <button id="remove-all" class="plain" hidden>Удалить все</button>
+        </section>
+      </section>
+    </div>
+
+    <section class="panel journal">
+      <div class="row heading">
+        <h2><i data-lucide="square-terminal"></i>Журнал событий</h2>
+        <label class="select">
+          <select id="filter" aria-label="Фильтр журнала">
+            <option value="all">Все события</option><option value="error">Ошибки</option>
+            <option value="cpu">CPU</option><option value="gpio">GPIO</option><option value="system">Система</option>
+          </select><i data-lucide="chevron-down"></i>
+        </label>
+        <button id="save" class="icon plain" aria-label="Скачать журнал" title="Скачать журнал"><i data-lucide="download"></i></button>
+        <button id="clear" class="icon plain" aria-label="Очистить журнал" title="Очистить журнал"><i data-lucide="trash-2"></i></button>
+      </div>
+      <div id="log" role="log" tabindex="0" aria-label="Сообщения эмулятора"></div>
+    </section>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form>
+      <h2 id="settings-title">Подключение к ядру</h2>
+      <label for="url">URL модуля WebAssembly</label>
+      <input id="url" autocomplete="off" spellcheck="false" required>
+      <p>Используйте доверенную сборку Rusty32. Ядро работает в этой вкладке. Сетевой API ещё не реализован.</p>
+      <p>Подключение начнёт новый сеанс с demo.bin. В тестовом режиме доступны только данные примера.</p>
+      <div class="actions">
+        <button type="button" id="use-test">Тестовый режим</button>
+        <button class="primary">Подключить</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="edit" aria-labelledby="edit-title">
+    <form>
+      <h2 id="edit-title">Изменить регистр</h2>
+      <label for="word">Значение от 0 до 4294967295 или HEX с 0x</label>
+      <input id="word" required autocomplete="off" spellcheck="false">
+      <p class="error" role="alert" hidden></p>
+      <div class="actions"><button type="button" data-close>Отмена</button><button class="primary">Записать</button></div>
+    </form>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Как работать с Rusty32</h2>
+    <p><strong>demo.bin</strong> складывает 10 и 20, сохраняет результат в RAM и читает его в R4. Выполните три шага и выберите DEC. В R3 и R4 будет 30.</p>
+    <p><strong>Пауза и отладка.</strong> Для непрерывного запуска выберите counter.bin. Приостановите его или добавьте точку останова по адресу 0x40000003. Нажмите на регистр для редактирования.</p>
+    <p><strong>GPIO.</strong> Контакты 0–39 условно размещены на схеме. Нажатие переключает выход эмулятора. Физическая распиновка платы отличается.</p>
+    <p><strong>Загрузка.</strong> Нужен сырой код Rusty32 до 64 КиБ для ROM с адреса 0x40000000. ELF и образы ESP-IDF не поддерживаются. Новая программа заменяет сеанс. Сброс сохраняет программу, RAM и точки останова.</p>
+    <div class="actions"><button class="primary" data-close>Понятно</button></div>
+  </dialog>
+</body>
+</html>
