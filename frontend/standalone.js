@@ -12,7 +12,8 @@ function embed(path) {
 }
 
 const licenses = ['lucide', '@fontsource-variable/inter', '@fontsource/jetbrains-mono']
-  .map(name => readFileSync(`node_modules/${name}/LICENSE`, 'utf8')).join('\n');
+  .map(name => readFileSync(`node_modules/${name}/LICENSE`, 'utf8'))
+  .concat(readFileSync('node_modules/@tauri-apps/api/LICENSE-MIT', 'utf8')).join('\n');
 const wasm = readFileSync('dist/rusty32_web.wasm', 'base64');
 const html = read('index.html')
   .replace(/(src|href)="(\/[^"]+\.svg)"/g, (_, attr, url) => `${attr}="${embed(url)}"`)

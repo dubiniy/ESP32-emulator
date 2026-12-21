@@ -133,10 +133,13 @@
   <dialog id="settings" aria-labelledby="settings-title">
     <form>
       <h2 id="settings-title">Подключение к ядру</h2>
-      <label for="url">URL модуля WebAssembly</label>
-      <input id="url" autocomplete="off" spellcheck="false" required>
-      <p>Используйте доверенную сборку Rusty32. Ядро работает в этой вкладке. Сетевой API ещё не реализован.</p>
-      <p>Подключение начнёт новый сеанс с demo.bin. В тестовом режиме доступны только данные примера.</p>
+      <p id="native-info" hidden>Команды и прошивка передаются через Tauri. После подключения выберите пример или загрузите .bin. Тестовый режим использует только данные примера.</p>
+      <div id="web-settings">
+        <label for="url">URL модуля WebAssembly</label>
+        <input id="url" autocomplete="off" spellcheck="false" required>
+        <p>Используйте доверенную сборку Rusty32. Ядро работает в этой вкладке. Для Tauri URL не нужен.</p>
+        <p>Подключение начнёт новый сеанс с demo.bin. В тестовом режиме доступны только данные примера.</p>
+      </div>
       <div class="actions">
         <button type="button" id="use-test">Тестовый режим</button>
         <button class="primary">Подключить</button>

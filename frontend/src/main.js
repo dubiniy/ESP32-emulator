@@ -9,6 +9,8 @@ import {
 import { connect, checkSize } from './core.js';
 import { Session, demo, counter, hex, parseWord } from './session.js';
 import { createFixture } from './fixture.js';
+import { isTauri } from '@tauri-apps/api/core';
+import { IpcError, tauriCore } from './tauri.js';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
@@ -18,7 +20,10 @@ const icons = { Play, Pause, StepForward, RotateCcw, Upload, FileCode2, ChevronD
   Gauge, Plus, Binary, SquareTerminal };
 const drawIcons = () => createIcons({ icons, attrs: { 'aria-hidden': 'true' } });
 
+const desktop = isTauri() || import.meta.env.MODE === 'tauri';
 let session;
+let pending = Promise.resolve();
+let busy = false;
 let testing = false;
 let loading = false;
 let decimal = false;
@@ -29,7 +34,7 @@ const defaultUrl = embedded ? 'embedded:rusty32' : import.meta.env.VITE_CORE_URL
 let url = defaultUrl;
 
 const labels = {
-  ready: 'Готов', paused: 'Пауза', running: 'Выполняется', finished: 'Завершено',
+  empty: 'Выберите программу', ready: 'Готов', paused: 'Пауза', running: 'Выполняется', finished: 'Завершено',
   breakpoint: 'Точка останова', fault: 'Ошибка CPU', offline: 'Нет связи', loading: 'Загрузка…',
 };
 
@@ -90,14 +95,31 @@ function report(error) {
   log('error', error.message);
 }
 
-function act(action) {
-  if (!session || loading) return;
-  try {
-    action();
-  } catch (error) {
-    report(error);
-  }
-  render();
+// Queue a user action behind any in-flight instruction. Never overlap IPC
+// calls or execute queued actions against a reconnected emulator.
+function act(action, { tick = false, onError = report } = {}) {
+  if (!session || loading || busy) return;
+  const owner = session;
+  clearTimeout(timer);
+  if (!tick) busy = true;
+  pending = pending.then(async () => {
+    try {
+      if (session === owner && (!tick || session.running)) await action();
+    } catch (error) {
+      if (error instanceof IpcError) {
+        session = null;
+        $('#edit').close();
+        report(error);
+      } else {
+        onError(error);
+      }
+    } finally {
+      if (!tick) busy = false;
+      render();
+      if (!busy) schedule();
+    }
+  });
+  return pending;
 }
 
 function logProgram() {
@@ -108,21 +130,29 @@ function logProgram() {
 }
 
 async function openSession(test = false) {
-  if (loading) return;
+  if (loading || busy) return;
+  loading = true;
   clearTimeout(timer);
+  await pending;
+  clearTimeout(timer);
+  if (session?.running && desktop && !testing) {
+    try { await session.pause(); } catch (error) { log('error', error.message); }
+  }
   session = null;
   testing = test;
-  loading = true;
   notify('');
   toggleMenu(false);
   $('#add-point .error').hidden = true;
   render();
   try {
     const source = embedded && url === defaultUrl ? 'data:application/wasm;base64,' + embedded : url;
-    const core = test ? createFixture() : await connect(source);
-    session = new Session(core);
-    log('system', test ? 'Тестовый режим · данные demo.bin' : 'Ядро Rusty32 подключено · WebAssembly');
-    logProgram();
+    if (desktop && !test && !isTauri()) throw new Error('Откройте интерфейс в приложении Tauri.');
+    const core = test ? createFixture() : desktop ? tauriCore() : await connect(source);
+    session = await Session.create(core, desktop && !test ? null : demo);
+    log('system', test ? 'Тестовый режим · данные demo.bin'
+      : desktop ? 'Ядро подключено через Tauri · выберите программу' : 'Ядро Rusty32 подключено · WebAssembly');
+    if (session.program) logProgram();
+    if (core.canRun === false) log('system', 'run_for не подключён. Доступен ручной шаг.');
   } catch (error) {
     report(error);
   } finally {
@@ -133,44 +163,50 @@ async function openSession(test = false) {
 
 function schedule() {
   clearTimeout(timer);
-  if (session?.running) timer = setTimeout(() => act(() => advance(false)), 1000 / Number($('#speed').value));
+  if (session?.running && !busy && !loading && session.state !== 'fault') {
+    timer = setTimeout(() => act(() => advance(false), { tick: true }), 1000 / Number($('#speed').value));
+  }
 }
 
-function advance(step) {
-  session.advance();
+async function advance(step) {
+  await session.advance();
   if (step) log('cpu', `Шаг · PC ${hex(session.cpu.pc)} · такты ${session.cpu.cycles}`);
   if (session.state === 'finished') {
     log('cpu', `Программа завершена · PC ${hex(session.cpu.pc)} · такты ${session.cpu.cycles}`);
   }
   if (session.state === 'breakpoint') log('cpu', `Останов на ${hex(session.cpu.pc)}`);
-  schedule();
 }
 
-on('#start', () => act(() => {
-  if (session.state === 'finished') session.reset();
-  session.start();
+on('#start', () => act(async () => {
+  if (session.state === 'finished') await session.reset();
+  await session.start();
   log('cpu', session.state === 'breakpoint' ? `Останов на ${hex(session.cpu.pc)}` : 'Выполнение запущено');
   // Execute immediately so a pause before the timer cannot leave a pending
   // skip_once at a breakpoint in the Rust debugger.
-  if (session.running) advance(false);
+  if (session.running) await advance(false);
 }));
-on('#pause', () => act(() => {
-  session.pause();
-  schedule();
+on('#pause', () => act(async () => {
+  await session.pause();
   log('cpu', `Пауза · PC ${hex(session.cpu.pc)}`);
 }));
 on('#step', () => act(() => advance(true)));
-on('#reset', () => act(() => {
+on('#reset', () => act(async () => {
   clearTimeout(timer);
   notify('');
-  session.reset();
+  await session.reset();
   log('cpu', 'Сброс CPU и GPIO · программа подготовлена к запуску');
 }));
 $('#speed').onchange = schedule;
 
 function choose(program) {
-  act(() => {
-    session.load(program);
+  return act(async () => {
+    loading = true;
+    render();
+    try {
+      await session.load(program);
+    } finally {
+      loading = false;
+    }
     $('#add-point .error').hidden = true;
     notify('');
     logProgram();
@@ -193,7 +229,7 @@ $('#file').onchange = async event => {
       throw new Error('Нужен сырой код Rusty32. Образы ESP-IDF и ELF не поддерживаются.');
     }
     loading = false;
-    choose({ name: file.name, bytes });
+    await choose({ name: file.name, bytes });
   } catch (error) {
     report(error);
   } finally {
@@ -259,8 +295,8 @@ $('#settings form').onsubmit = event => {
 };
 
 function switchPin(pin) {
-  act(() => {
-    session.setPin(pin, !session.pins[pin]);
+  act(async () => {
+    await session.setPin(pin, !session.pins[pin]);
     log('gpio', `GPIO ${pin} → ${session.pins[pin] ? 'HIGH' : 'LOW'}`);
   });
 }
@@ -276,9 +312,9 @@ for (let pin = 0; pin < 40; pin++) {
 }
 
 function showRegister(index) {
-  act(() => {
+  act(async () => {
     editIndex = index;
-    const value = session.readRegister(index);
+    const value = await session.readRegister(index);
     $('#edit-title').textContent = `Регистр R${index}`;
     $('#word').value = decimal ? value : hex(value);
     $('#edit .error').hidden = true;
@@ -299,43 +335,40 @@ function handleForm(selector, action) {
     event.preventDefault();
     const message = $(selector + ' .error');
     message.hidden = true;
-    try {
-      action();
-      render();
-    } catch (error) {
+    act(action, { onError(error) {
       message.hidden = false;
       message.textContent = error.message;
-    }
+    } });
   };
 }
 
-handleForm('#edit form', () => {
+handleForm('#edit form', async () => {
   const value = parseWord($('#word').value);
-  session.writeRegister(editIndex, value);
+  await session.writeRegister(editIndex, value);
   log('cpu', `R${editIndex} ← ${hex(value)}`);
   $('#edit').close();
 });
 
 on('#hex', () => { decimal = false; render(); });
 on('#dec', () => { decimal = true; render(); });
-on('#refresh', () => act(() => {
-  session.refresh();
+on('#refresh', () => act(async () => {
+  await session.refresh();
   log('cpu', `Снимок CPU · PC ${hex(session.cpu.pc)} · такты ${session.cpu.cycles}`);
 }));
 
 on('#current', () => { $('#address').value = hex(session.cpu.pc); });
-handleForm('#add-point', () => {
+handleForm('#add-point', async () => {
   const address = parseWord($('#address').value);
   if (address < session.startAddress || address >= session.endAddress) {
     throw new Error(`Адрес вне программы. Диапазон ${hex(session.startAddress)}–${hex(session.endAddress - 1)}.`);
   }
   if (session.points.includes(address)) throw new Error('Такая точка уже есть.');
-  session.breakpoint('add_breakpoint', address);
+  await session.breakpoint('add_breakpoint', address);
   $('#address').value = '';
   log('cpu', `Добавлена точка останова · ${hex(address)}`);
 });
-on('#remove-all', () => act(() => {
-  session.breakpoint('clear_breakpoints');
+on('#remove-all', () => act(async () => {
+  await session.breakpoint('clear_breakpoints');
   log('cpu', 'Точки останова удалены');
 }));
 
@@ -354,8 +387,8 @@ function renderPoints() {
     button.className = 'plain';
     button.title = `Удалить точку ${hex(address)}`;
     button.textContent = hex(address) + '  ×';
-    button.onclick = () => act(() => {
-      session.breakpoint('remove_breakpoint', address);
+    button.onclick = () => act(async () => {
+      await session.breakpoint('remove_breakpoint', address);
       log('cpu', `Удалена точка останова · ${hex(address)}`);
     });
     list.append(button);
@@ -363,23 +396,24 @@ function renderPoints() {
 }
 
 function render() {
-  const disabled = !session || loading;
+  const unavailable = !session || loading;
+  const disabled = unavailable || !session.program;
   const running = session?.running;
   const state = loading ? 'loading' : session?.state ?? 'offline';
   const link = loading ? 'loading' : !session ? 'offline' : testing ? 'test' : 'live';
   $('#connection').dataset.link = link;
   $('#connection span').textContent = {
-    loading: 'Загрузка…', offline: 'Ядро недоступно', test: 'Тестовый режим', live: 'Ядро подключено',
+    loading: 'Загрузка…', offline: 'Ядро недоступно', test: 'Тестовый режим', live: desktop ? 'Tauri подключён' : 'Ядро подключено',
   }[link];
   $('#state').dataset.state = state;
   $('#state span').textContent = labels[state];
   $('.board').dataset.state = state;
-  $('#filename').textContent = session?.program.name ?? 'Программа';
-  $('#size').textContent = session ? session.program.bytes.length + ' Б' : '';
-  $('#browse').title = session?.program.name ?? 'Выбрать пример';
-  $('#upload').disabled = $('#counter').disabled = disabled || running || testing;
-  $('#browse').disabled = disabled || running;
-  $('#start').disabled = disabled || running || state === 'fault';
+  $('#filename').textContent = session?.program?.name ?? 'Программа';
+  $('#size').textContent = session?.program ? session.program.bytes.length + ' Б' : '';
+  $('#browse').title = session?.program?.name ?? 'Выбрать пример';
+  $('#upload').disabled = $('#counter').disabled = unavailable || running || testing;
+  $('#browse').disabled = unavailable || running;
+  $('#start').disabled = disabled || running || state === 'fault' || session.core.canRun === false;
   $('#start span').textContent = state === 'finished' ? 'Заново' : 'Запуск';
   $('#pause').disabled = !running;
   $('#step').disabled = disabled || running || state === 'finished' || state === 'fault';
@@ -387,17 +421,17 @@ function render() {
   for (const field of all('#add-point input, #add-point button, #remove-all')) field.disabled = disabled;
   for (const button of all('[data-open="settings"]')) button.disabled = loading;
 
-  $('#pc').textContent = session ? hex(session.cpu.pc) : '—';
-  $('#cycles').textContent = session?.cpu.cycles ?? '—';
-  $('#high').textContent = session ? session.pins.filter(Boolean).length + ' / 40' : '—';
+  $('#pc').textContent = session?.cpu ? hex(session.cpu.pc) : '—';
+  $('#cycles').textContent = session?.cpu?.cycles ?? '—';
+  $('#high').textContent = session?.program ? session.pins.filter(Boolean).length + ' / 40' : '—';
   $('#hex').setAttribute('aria-pressed', !decimal);
   $('#dec').setAttribute('aria-pressed', decimal);
   all('#values button').forEach((button, index) => {
-    const value = session?.cpu.registers[index];
+    const value = session?.cpu?.registers[index];
     button.disabled = disabled || running;
-    button.querySelector('b').textContent = !session ? '—' : decimal ? value : hex(value);
+    button.querySelector('b').textContent = !session?.cpu ? '—' : decimal ? value : hex(value);
     button.classList.toggle('nonzero', Boolean(value));
-    button.title = !session ? '' : `R${index} · ${hex(value)} · ${value}${running ? '' : ' · Изменить'}`;
+    button.title = !session?.cpu ? '' : `R${index} · ${hex(value)} · ${value}${running ? '' : ' · Изменить'}`;
   });
   for (const button of all('[data-pin]')) {
     const pin = Number(button.dataset.pin);
@@ -412,5 +446,8 @@ function render() {
   renderPoints();
 }
 
+$('#web-settings').hidden = desktop;
+$('#native-info').hidden = !desktop;
+$('#url').disabled = desktop;
 drawIcons();
 openSession();
