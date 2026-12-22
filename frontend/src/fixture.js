@@ -76,7 +76,7 @@ export function createFixture() {
         points.add(uint(address));
         return { breakpoint_added: { address } };
       case 'remove_breakpoint':
-        if (!points.delete(address)) throw new Error('Точка останова не найдена');
+        if (!points.delete(address)) throw new Error('Точка остановки не найдена');
         return { breakpoint_removed: { address } };
       case 'clear_breakpoints':
         points.clear();

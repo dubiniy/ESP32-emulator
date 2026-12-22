@@ -9,7 +9,7 @@ test('WASM: real demo and debugger', async ({ page }) => {
   await page.click('#add-point .primary');
   await page.selectOption('#speed', '10');
   await page.click('#start');
-  await expect(page.locator('#state')).toHaveText('Точка останова');
+  await expect(page.locator('#state')).toHaveText('Точка остановки');
   await expect(page.locator('#cycles')).toHaveText('1');
   await page.click('#step');
   await expect(page.locator('#pc')).toHaveText('0x40000006');
@@ -31,7 +31,7 @@ test('WASM: real demo and debugger', async ({ page }) => {
   await expect(page.locator('#values b').nth(3)).toHaveText('42');
   await page.click('[data-tab="points"]');
   await page.click('#remove-all');
-  await expect(page.locator('#point-list')).toHaveText('Нет точек останова');
+  await expect(page.locator('#point-list')).toHaveText('Нет точек остановки');
 });
 
 test('WASM: counter, pause, file upload and errors', async ({ page }) => {

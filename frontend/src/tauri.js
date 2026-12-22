@@ -50,7 +50,7 @@ export function tauriCore(env = import.meta.env) {
         throw new IpcError('Tauri · неверный снимок CPU');
       }
       if (type === 'get_breakpoints' && !Array.isArray(event?.breakpoints?.addresses)) {
-        throw new IpcError('Tauri · неверный список точек останова');
+        throw new IpcError('Tauri · неверный список точек остановки');
       }
       return event;
     },
