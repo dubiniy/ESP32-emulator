@@ -33,6 +33,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty32-assembler"
+version = "0.1.0"
+dependencies = [
+ "rusty32-core",
+ "rusty32-protocol",
+]
+
+[[package]]
 name = "rusty32-core"
 version = "0.1.0"
 dependencies = [

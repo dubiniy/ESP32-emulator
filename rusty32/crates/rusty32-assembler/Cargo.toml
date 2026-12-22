@@ -1,0 +1,11 @@
+[package]
+name = "rusty32-assembler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+rusty32-core = { path = "../rusty32-core" }
+rusty32-protocol = { path = "../rusty32-protocol" }
