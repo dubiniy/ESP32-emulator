@@ -31,9 +31,9 @@ for (const [label, create] of [['Rust WASM', real], ['fixture', createFixture]])
     assert.equal(s.cpu.pc, base + 9);
     assert.equal(await s.readRegister(4), 30);
     await s.setPin(39, true);
-    assert.equal(s.pins[39], true);
+    assert.deepEqual(s.pins[39], { output: true, level: true });
     await s.reset();
-    assert.equal(s.pins[39], false);
+    assert.deepEqual(s.pins[39], { output: false, level: false });
     assert.deepEqual(s.points, [base + 3]);
     assert.equal(s.cpu.cycles, 0);
     assert.equal(await s.readRegister(4), 0);
@@ -69,7 +69,7 @@ test('async core / ping only until an explicit load', async () => {
   assert.equal(s.state, 'empty');
   assert.equal(s.program, null);
   assert.equal(s.cpu, null);
-  assert.deepEqual(s.pins, Array(40).fill(false));
+  assert.deepEqual(s.pins, []);
   assert.deepEqual(s.points, []);
   assert.equal(s.running, false);
 
@@ -82,6 +82,26 @@ test('async core / ping only until an explicit load', async () => {
   assert.equal(await s.readRegister(3), 30);
   await s.pause();
   assert.equal(s.running, false);
+});
+
+test('Rust WASM / GPIO reads the peripheral even when a write bypasses the UI', async () => {
+  const core = await real();
+  const s = await Session.create(core);
+  assert.equal(s.pins.length, 40);
+  assert.ok(s.pins.every(p => !p.output && !p.level));
+  core.command('gpio_write', { pin: 0, value: true });
+  await s.refresh();
+  assert.deepEqual(s.pins[0], { output: true, level: true });
+  await s.setPin(39, true);
+  await s.setPin(2, true);
+  await s.setPin(2, false);
+  const { pins } = core.command('gpio_snapshot').gpio_snapshot;
+  assert.deepEqual(s.pins, pins);
+  assert.deepEqual(pins[2], { output: true, level: false });
+  assert.deepEqual(pins.flatMap((p, i) => p.level ? [i] : []), [0, 39]);
+  await s.reset();
+  assert.ok(core.command('gpio_snapshot').gpio_snapshot.pins.every(p => !p.output && !p.level));
+  assert.deepEqual(s.pins, core.command('gpio_snapshot').gpio_snapshot.pins);
 });
 
 test('Rust WASM / loop, pause, break again after resume', async () => {

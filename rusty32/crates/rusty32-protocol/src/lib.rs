@@ -13,6 +13,7 @@ pub enum Command {
     Snapshot,
 
     GpioWrite { pin: u8, value: bool },
+    GpioSnapshot,
 
     AddBreakpoint { address: u32 },
     RemoveBreakpoint { address: u32 },
@@ -21,6 +22,12 @@ pub enum Command {
 
     ReadRegister { index: usize },
     WriteRegister { index: usize, value: u32 },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GpioState {
+    pub output: bool,
+    pub level: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,6 +45,11 @@ pub enum Event {
     GpioUpdated {
         pin: u8,
         value: bool,
+    },
+
+    GpioSnapshot {
+        // The pin number is the index in this array.
+        pins: Vec<GpioState>,
     },
 
     BreakpointAdded {

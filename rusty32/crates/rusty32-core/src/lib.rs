@@ -2,7 +2,7 @@ use rusty32_cpu::{Cpu, XtensaCpu};
 use rusty32_debugger::Debugger;
 use rusty32_memory::{MemoryBus, MemoryRegion, MemoryType};
 use rusty32_peripherals::{GpioMode, PeripheralBus};
-use rusty32_protocol::{Command, Event};
+use rusty32_protocol::{Command, Event, GpioState};
 use std::fmt;
 
 pub const ROM_BASE: u32 = 0x40000000;
@@ -338,15 +338,34 @@ impl Emulator {
                 }
             }
 
+            Command::GpioSnapshot => {
+                let gpio = &self.peripherals.gpio;
+                let mut pins = Vec::with_capacity(gpio.pin_count());
+                for pin in 0..gpio.pin_count() as u8 {
+                    match (gpio.mode(pin), gpio.read(pin)) {
+                        (Ok(mode), Ok(level)) => pins.push(GpioState {
+                            output: mode == GpioMode::Output,
+                            level,
+                        }),
+                        (Err(error), _) | (_, Err(error)) => {
+                            return Event::Error {
+                                message: error.to_string(),
+                            };
+                        }
+                    }
+                }
+                Event::GpioSnapshot { pins }
+            }
+
             Command::GpioWrite { pin, value } => {
-                let result = self
-                    .peripherals
-                    .gpio
+                let gpio = &mut self.peripherals.gpio;
+                let result = gpio
                     .configure(pin, GpioMode::Output)
-                    .and_then(|_| self.peripherals.gpio.write(pin, value));
+                    .and_then(|_| gpio.write(pin, value))
+                    .and_then(|_| gpio.read(pin));
 
                 match result {
-                    Ok(()) => Event::GpioUpdated { pin, value },
+                    Ok(value) => Event::GpioUpdated { pin, value },
                     Err(error) => Event::Error {
                         message: error.to_string(),
                     },
@@ -543,6 +562,31 @@ mod tests {
         ));
 
         assert!(emulator.peripherals().gpio.read(2).unwrap());
+    }
+
+    #[test]
+    fn gpio_snapshot_tracks_direction_and_level_independently() {
+        let mut emulator = Emulator::new();
+        let snapshot = |emu: &mut Emulator| match emu.handle(Command::GpioSnapshot) {
+            Event::GpioSnapshot { pins } => pins,
+            other => panic!("Expected GPIO snapshot, got {other:?}"),
+        };
+
+        for (pin, value) in [(0, true), (2, true), (39, true), (2, false)] {
+            emulator.handle(Command::GpioWrite { pin, value });
+        }
+        let pins = snapshot(&mut emulator);
+        assert_eq!(pins.len(), 40);
+        assert!(pins[0].output && pins[0].level);
+        assert!(pins[2].output && !pins[2].level);
+        assert!(pins[39].output && pins[39].level);
+        assert!(!pins[1].output && !pins[1].level);
+
+        // An external change must be visible even without a GpioWrite command.
+        emulator.peripherals_mut().gpio.write(39, false).unwrap();
+        assert!(!snapshot(&mut emulator)[39].level);
+        emulator.handle(Command::Reset);
+        assert!(snapshot(&mut emulator).iter().all(|p| !p.output && !p.level));
     }
 
     #[test]
