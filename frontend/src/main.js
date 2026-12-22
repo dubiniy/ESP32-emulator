@@ -35,7 +35,7 @@ let url = defaultUrl;
 
 const labels = {
   empty: 'Выберите программу', ready: 'Готов', paused: 'Пауза', running: 'Выполняется', finished: 'Завершено',
-  breakpoint: 'Точка останова', fault: 'Ошибка CPU', offline: 'Нет связи', loading: 'Загрузка…',
+  breakpoint: 'Точка остановки', fault: 'Ошибка CPU', offline: 'Нет связи', loading: 'Загрузка…',
 };
 
 const events = [];
@@ -174,13 +174,13 @@ async function advance(step) {
   if (session.state === 'finished') {
     log('cpu', `Программа завершена · PC ${hex(session.cpu.pc)} · такты ${session.cpu.cycles}`);
   }
-  if (session.state === 'breakpoint') log('cpu', `Останов на ${hex(session.cpu.pc)}`);
+  if (session.state === 'breakpoint') log('cpu', `Остановка на ${hex(session.cpu.pc)}`);
 }
 
 on('#start', () => act(async () => {
   if (session.state === 'finished') await session.reset();
   await session.start();
-  log('cpu', session.state === 'breakpoint' ? `Останов на ${hex(session.cpu.pc)}` : 'Выполнение запущено');
+  log('cpu', session.state === 'breakpoint' ? `Остановка на ${hex(session.cpu.pc)}` : 'Выполнение запущено');
   // Execute immediately so a pause before the timer cannot leave a pending
   // skip_once at a breakpoint in the Rust debugger.
   if (session.running) await advance(false);
@@ -365,11 +365,11 @@ handleForm('#add-point', async () => {
   if (session.points.includes(address)) throw new Error('Такая точка уже есть.');
   await session.breakpoint('add_breakpoint', address);
   $('#address').value = '';
-  log('cpu', `Добавлена точка останова · ${hex(address)}`);
+  log('cpu', `Добавлена точка остановки · ${hex(address)}`);
 });
 on('#remove-all', () => act(async () => {
   await session.breakpoint('clear_breakpoints');
-  log('cpu', 'Точки останова удалены');
+  log('cpu', 'Точки остановки удалены');
 }));
 
 function renderPoints() {
@@ -381,7 +381,7 @@ function renderPoints() {
   if (list.dataset.key === key) return;
   list.dataset.key = key;
   list.replaceChildren();
-  if (!points.length) list.textContent = 'Нет точек останова';
+  if (!points.length) list.textContent = 'Нет точек остановки';
   for (const address of points) {
     const button = document.createElement('button');
     button.className = 'plain';
@@ -389,7 +389,7 @@ function renderPoints() {
     button.textContent = hex(address) + '  ×';
     button.onclick = () => act(async () => {
       await session.breakpoint('remove_breakpoint', address);
-      log('cpu', `Удалена точка останова · ${hex(address)}`);
+      log('cpu', `Удалена точка остановки · ${hex(address)}`);
     });
     list.append(button);
   }
