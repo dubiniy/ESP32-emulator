@@ -188,11 +188,18 @@ h2 svg.lucide { width: 20px; height: 20px; color: #a5b0bf; }
   top: 3.25cqw;
 }
 .bottom button::before { top: auto; bottom: 3.25cqw; }
-.pins button:enabled:hover, .pins button[aria-pressed=true] {
+.pins button:enabled:hover {
+  background: #ffffff12;
+  color: var(--text);
+}
+.pins button[data-mode=output][aria-pressed=false]::after {
+  box-shadow: 0 0 0 .28cqw #8492a9;
+}
+.pins button[aria-pressed=true] {
   background: #55e8b315;
   color: var(--accent);
 }
-.pins button:enabled:hover::after, .pins button[aria-pressed=true]::after {
+.pins button[aria-pressed=true]::after {
   background: var(--accent);
   box-shadow: 0 0 1.5cqw #55e8b3d4;
 }
@@ -280,7 +287,15 @@ h2 svg.lucide { width: 20px; height: 20px; color: #a5b0bf; }
 #values b { color: #c9d0dc; font: 500 14px var(--mono); }
 #values .nonzero b { color: var(--accent); }
 #pin-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; flex: 1; }
-#pin-grid button { min-height: 36px; font: 500 13px var(--mono); padding: 0; }
+#pin-grid button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 40px;
+  font: 500 13px var(--mono);
+  padding: 0;
+}
+#pin-grid small { font-size: 10px; color: var(--muted); }
+#pin-grid [data-mode=output] small { color: inherit; }
 #pin-grid [aria-pressed=true] { color: var(--accent); background: #43eaaa15; border-color: #55e8b36b; }
 #points, #gpio { min-height: 365px; }
 .view p, dialog p { color: var(--muted); margin: 0 0 17px; line-height: 1.65; font-size: 13px; }
@@ -444,6 +459,9 @@ p.error { color: var(--red); font-size: 13px; margin: 8px 0; }
   #notice span { flex-basis: 100%; }
   dialog { padding: 20px 16px; }
   .actions button { padding-inline: 10px; }
+}
+@media (max-width: 450px) {
+  #pin-grid { grid-template-columns: repeat(5, 1fr); }
 }
 @media (max-width: 400px) {
   .arch, .controls button:not(#start) svg, #upload svg, #browse > svg:first-child { display: none; }

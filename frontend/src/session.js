@@ -30,7 +30,7 @@ export class Session {
     this.state = 'empty';
     this.program = null;
     this.cpu = null;
-    this.pins = Array(40).fill(false);
+    this.pins = [];
     this.points = [];
     this.core = core;
   }
@@ -64,7 +64,7 @@ export class Session {
     for (const [index, value] of this.program.inputs ?? []) {
       await this.core.command('write_register', { index, value });
     }
-    this.pins = Array(40).fill(false);
+    this.pins = [];
     this.state = 'ready';
     await this.refresh();
   }
@@ -72,6 +72,7 @@ export class Session {
   async refresh() {
     this.cpu = (await this.core.command('snapshot')).cpu_snapshot;
     this.points = (await this.core.command('get_breakpoints')).breakpoints.addresses;
+    await this.refreshPins();
   }
 
   get running() { return this.core.isRunning(); }
@@ -108,6 +109,7 @@ export class Session {
       }
 
       this.cpu = (await this.core.command('snapshot')).cpu_snapshot;
+      await this.refreshPins();
       const fault = await this.core.exception();
       if (fault) throw new Error(`Исключение CPU · ${fault.cause} · ${hex(fault.pc)}`);
       // The core has no end-of-file event and would run into the rest of ROM.
@@ -126,9 +128,24 @@ export class Session {
     }
   }
 
+  async refreshPins() {
+    const { gpio_snapshot } = await this.core.command('gpio_snapshot');
+    const pins = gpio_snapshot?.pins;
+    if (!Array.isArray(pins) || pins.length !== 40 ||
+        pins.some(p => typeof p?.level !== 'boolean' || typeof p.output !== 'boolean')) {
+      throw new Error('Ядро вернуло некорректное состояние GPIO');
+    }
+    this.pins = pins;
+  }
+
   async setPin(pin, value) {
-    const { gpio_updated: update } = await this.core.command('gpio_write', { pin, value });
-    this.pins[update.pin] = update.value;
+    const { gpio_updated } = await this.core.command('gpio_write', { pin, value });
+    await this.refreshPins();
+    const actual = this.pins[pin];
+    if (gpio_updated?.pin !== pin || gpio_updated.value !== value ||
+        !actual?.output || actual.level !== value) {
+      throw new Error(`Ядро не подтвердило запись в GPIO ${pin}`);
+    }
   }
 
   async readRegister(index) {

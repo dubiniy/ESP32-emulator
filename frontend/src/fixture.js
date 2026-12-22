@@ -14,6 +14,7 @@ export function createFixture() {
   const registers = new Uint32Array(16);
   const ram = new DataView(new ArrayBuffer(65536));
   const points = new Set();
+  const pins = Array.from({ length: 40 }, () => ({ output: false, level: false }));
   let loaded = false;
   let running = false;
   let started = false;
@@ -24,6 +25,7 @@ export function createFixture() {
   function reset() {
     running = started = false;
     registers.fill(0);
+    pins.fill({ output: false, level: false });
     pc = base;
     cycles = 0;
     skipOnce = null;
@@ -69,9 +71,12 @@ export function createFixture() {
       case 'write_register':
         registers[uint(index, 15)] = uint(value);
         return { register_updated: { index, value } };
+      case 'gpio_snapshot':
+        return { gpio_snapshot: { pins: pins.slice() } };
       case 'gpio_write':
         if (typeof value !== 'boolean') throw new Error('Ожидается логическое значение');
-        return { gpio_updated: { pin: uint(pin, 39), value } };
+        pins[uint(pin, 39)] = { output: true, level: value };
+        return { gpio_updated: { pin, value } };
       case 'add_breakpoint':
         points.add(uint(address));
         return { breakpoint_added: { address } };

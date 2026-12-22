@@ -24,6 +24,8 @@ const desktop = isTauri() || import.meta.env.MODE === 'tauri';
 let session;
 let pending = Promise.resolve();
 let busy = false;
+let lastPin;
+const pinHint = $('#pin-hint').textContent;
 let testing = false;
 let loading = false;
 let decimal = false;
@@ -97,11 +99,13 @@ function report(error) {
 
 // Queue a user action behind any in-flight instruction. Never overlap IPC
 // calls or execute queued actions against a reconnected emulator.
-function act(action, { tick = false, onError = report } = {}) {
-  if (!session || loading || busy) return;
+function act(action, { tick = false, queuePin = false, onError = report } = {}) {
+  if (!session || loading || (busy && !queuePin)) return;
+  // Serialize GPIO presses without dropping the next click while waiting for IPC.
+  const exclusive = !tick && !queuePin;
   const owner = session;
   clearTimeout(timer);
-  if (!tick) busy = true;
+  if (exclusive) busy = true;
   pending = pending.then(async () => {
     try {
       if (session === owner && (!tick || session.running)) await action();
@@ -114,7 +118,7 @@ function act(action, { tick = false, onError = report } = {}) {
         onError(error);
       }
     } finally {
-      if (!tick) busy = false;
+      if (exclusive) busy = false;
       render();
       if (!busy) schedule();
     }
@@ -294,11 +298,18 @@ $('#settings form').onsubmit = event => {
   openSession();
 };
 
+function pinLabel(pin, state) {
+  if (!state) return `GPIO ${pin} · —`;
+  const mode = state.output ? 'Выход' : 'Вход';
+  return `GPIO ${pin} · ${mode} · ${state.level ? '1 (HIGH)' : '0 (LOW)'}`;
+}
+
 function switchPin(pin) {
   act(async () => {
-    await session.setPin(pin, !session.pins[pin]);
-    log('gpio', `GPIO ${pin} → ${session.pins[pin] ? 'HIGH' : 'LOW'}`);
-  });
+    await session.setPin(pin, !session.pins[pin].level);
+    lastPin = pin;
+    log('gpio', pinLabel(pin, session.pins[pin]));
+  }, { queuePin: true });
 }
 
 for (let pin = 0; pin < 40; pin++) {
@@ -306,6 +317,7 @@ for (let pin = 0; pin < 40; pin++) {
     const button = document.createElement('button');
     button.dataset.pin = pin;
     button.textContent = pin;
+    if (parent === '#pin-grid') button.append(document.createElement('small'));
     button.onclick = () => switchPin(pin);
     $(parent).append(button);
   }
@@ -423,7 +435,10 @@ function render() {
 
   $('#pc').textContent = session?.cpu ? hex(session.cpu.pc) : '—';
   $('#cycles').textContent = session?.cpu?.cycles ?? '—';
-  $('#high').textContent = session?.program ? session.pins.filter(Boolean).length + ' / 40' : '—';
+  const pins = session?.pins ?? [];
+  $('#high').textContent = pins.length ? `${pins.filter(p => p.level).length} / ${pins.length}` : '—';
+  if (!pins[lastPin]?.output) lastPin = undefined;
+  $('#pin-hint').textContent = lastPin === undefined ? pinHint : pinLabel(lastPin, pins[lastPin]);
   $('#hex').setAttribute('aria-pressed', !decimal);
   $('#dec').setAttribute('aria-pressed', decimal);
   all('#values button').forEach((button, index) => {
@@ -435,13 +450,19 @@ function render() {
   });
   for (const button of all('[data-pin]')) {
     const pin = Number(button.dataset.pin);
-    const high = Boolean(session?.pins[pin]);
-    button.disabled = disabled;
-    const title = `GPIO ${pin} · ${disabled ? '—' : high ? 'HIGH' : 'LOW'}`;
+    const state = pins[pin];
+    button.disabled = disabled || !state;
+    const title = pinLabel(pin, state);
     if (button.title === title) continue;
     button.title = title;
     button.setAttribute('aria-label', button.title);
-    button.setAttribute('aria-pressed', high);
+    button.setAttribute('aria-pressed', Boolean(state?.level));
+    const mode = state?.output ? 'output' : 'input';
+    button.dataset.mode = state ? mode : 'unknown';
+    const indicator = button.querySelector('small');
+    if (indicator) {
+      indicator.textContent = state ? `${state.output ? 'OUT' : 'IN'} ${Number(state.level)}` : '—';
+    }
   }
   renderPoints();
 }

@@ -108,6 +108,45 @@ test('Mobile: controls fit, GPIO follows the board, no overflow', async ({ page 
   await expect(page.locator('#high')).toHaveText('0 / 40');
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
 });
+test('Standalone GPIO shows the actual level under the cursor and resets to input', async ({ context, page }) => {
+  await context.setOffline(true);
+  await page.goto(new URL('../Rusty32.html', import.meta.url).href);
+  await expect(page).toHaveTitle('Rusty32');
+  await expect(page.locator('#connection')).toHaveText('Ядро подключено');
+  await page.click('[data-tab="gpio"]');
+  const pin = page.locator('.pins [data-pin="2"]');
+  const status = page.locator('#pin-grid [data-pin="2"] small');
+  const fill = () => pin.evaluate(el => getComputedStyle(el, '::after').backgroundColor);
+  await expect(status).toHaveText('IN 0');
+  await pin.hover();
+  const low = await fill();
+  await pin.click();
+  await expect(status).toHaveText('OUT 1');
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  expect(await fill()).not.toBe(low);
+  await pin.click();
+  await expect(status).toHaveText('OUT 0');
+  expect(await fill()).toBe(low);
+  await expect(page.locator('#pin-hint')).toContainText('0 (LOW)');
+
+  await page.click('#pin-grid [data-pin="39"]');
+  await expect(page.locator('.pins [data-pin="39"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('.pins [data-pin="0"]');
+  await expect(page.locator('#high')).toHaveText('2 / 40');
+  await page.evaluate(() => {
+    for (const pin of [0, 12, 12, 23]) {
+      document.querySelector(`.pins [data-pin="${pin}"]`).click();
+    }
+  });
+  await expect(page.locator('#pin-grid [data-pin="23"] small')).toHaveText('OUT 1');
+  await expect(page.locator('#pin-grid [data-pin="12"] small')).toHaveText('OUT 0');
+  await expect(page.locator('#high')).toHaveText('2 / 40');
+  await page.click('#reset');
+  await expect(page.locator('#pin-grid small', { hasText: 'IN 0' })).toHaveCount(40);
+  await expect(page.locator('.pins [aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator('#high')).toHaveText('0 / 40');
+});
+
 test('Single HTML runs the Rust core with networking disabled', async ({ context, page }) => {
   await context.setOffline(true);
   await page.goto(new URL('../Rusty32.html', import.meta.url).href);
